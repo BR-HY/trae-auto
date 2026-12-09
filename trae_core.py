@@ -747,7 +747,11 @@ def normalize(raw, source, name=""):
 
 def _accounts_from(data, source):
     if isinstance(data, dict):
-        data = [data]
+        # 兼容两种写法：整段 accounts.json（{"accounts": [...]}）或只贴数组（[...]）。
+        # 读文件路径 from_accounts_file() 本来就会拆这层外壳，这里保持一致，
+        # 免得用户把整个文件贴进 TRAE_ACCOUNTS 时解析不出账号（表现为「没有可用账号」）。
+        inner = data.get("accounts")
+        data = inner if isinstance(inner, list) else [data]
     if not isinstance(data, list):
         return []
     out = []
