@@ -1,0 +1,76 @@
+name: Trae 每日签到
+
+# ── 触发方式 ────────────────────────────────────────────────
+# schedule 用的是 UTC，北京 = UTC+8，要【减 8 小时】。
+#   16:23 UTC = 00:23 北京（README 实测 00:15~00:45 最好签）
+# 想改时间：把 cron 的第一/二位改成你要的「北京时间 - 8 小时」。
+# workflow_dispatch：在 Actions 页面手动点 Run workflow，可随时补签。
+on:
+  schedule:
+    - cron: "23 16 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "只跑指定账号（序号 / uid / 名字，留空=全部）"
+        required: false
+        default: ""
+
+# 最小权限：本任务只需读代码 + 跑脚本，不需要写仓库。
+permissions:
+  contents: read
+
+# 同一次签到不并发；定时任务不因新触发被取消（避免签一半丢状态）。
+concurrency:
+  group: trae-daily-checkin
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 【关键，不能删】refreshToken 每次续期都会产生新值、旧值作废，
+      # 而 Actions 的工作目录是一次性的。必须把续期后的 token 用缓存带到
+      # 下一次运行，否则第二次会拿已作废的旧 token 登录，必然失败。
+      # key 里带 run_id → 每次都写入一份新缓存（同名缓存不可覆盖）；
+      # restore-keys → 下次运行取回最近的那一份。
+      - name: 恢复 token 缓存
+        uses: actions/cache@v5
+        with:
+          path: .trae_token_cache.json
+          key: trae-token-${{ github.run_id }}
+          restore-keys: |
+            trae-token-
+
+      - name: 执行签到
+        env:
+          # 账号来源：仓库 Secrets 里的 TRAE_ACCOUNTS（填 accounts 数组那段 JSON）
+          TRAE_ACCOUNTS: ${{ secrets.TRAE_ACCOUNTS }}
+          # 以下推送项都选填，留空则只打印到日志
+          QYWX_TOKEN: ${{ secrets.QYWX_TOKEN }}
+          PLUSPLUS_TOKEN: ${{ secrets.PLUSPLUS_TOKEN }}
+          TRAE_WEBHOOK: ${{ secrets.TRAE_WEBHOOK }}
+          # 手动触发时可只跑某个账号；定时触发时为空
+          TRAE_ONLY: ${{ github.event.inputs.only }}
+        run: |
+          echo "开始时间(UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+          python 03_checkin.py
+
+      # 失败也上传日志，便于排查 9074 / 9095（日志在 logs/checkin_YYYY-MM-DD.log）
+      - name: 上传运行日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trae-checkin-log-${{ github.run_number }}
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 7

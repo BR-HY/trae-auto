@@ -1,0 +1,36 @@
+# ============================================================
+# Trae-Checkin  —  敏感凭据 / 运行时产物 一律不入库
+# 一旦提交，refreshToken 等同公开；历史记录里也翻得出来。
+# ============================================================
+
+# —— 真实账号凭据（含 refreshToken，绝对不要提交）——
+accounts.json
+accounts.local.json
+
+# —— 运行时生成的状态 / 缓存（token 轮换链、当日去重）——
+.trae_token_cache.json
+.trae_state.json
+*.tmp
+
+# —— 日志 ——
+logs/
+*.log
+
+# —— Python ——
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+
+# —— 编辑器 / 系统 ——
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
