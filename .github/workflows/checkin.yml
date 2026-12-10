@@ -59,6 +59,8 @@ jobs:
           QYWX_TOKEN: ${{ secrets.QYWX_TOKEN }}
           PLUSPLUS_TOKEN: ${{ secrets.PLUSPLUS_TOKEN }}
           TRAE_WEBHOOK: ${{ secrets.TRAE_WEBHOOK }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
           # 手动触发时可只跑某个账号；定时触发时为空
           TRAE_ONLY: ${{ github.event.inputs.only }}
         run: |

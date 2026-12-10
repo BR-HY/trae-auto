@@ -28,6 +28,8 @@ Trae 自动签到 · 共用实现模块（trae_core.py）
 
 import base64
 import glob
+import hashlib
+import hmac
 import json
 import os
 import random
@@ -112,6 +114,8 @@ CFG_MAP = {
     "qywxToken": "QYWX_TOKEN",
     "plusplusToken": "PLUSPLUS_TOKEN",
     "webhook": "TRAE_WEBHOOK",
+    "dingtalkWebhook": "DINGTALK_WEBHOOK",
+    "dingtalkSecret": "DINGTALK_SECRET",
 }
 
 
@@ -1360,7 +1364,40 @@ def run_account(acc, state):
 
 
 # ══════════════════ 推送 ══════════════════
+def push_dingtalk(title, text):
+    """钉钉自定义机器人推送。
+
+    - 配了 DINGTALK_SECRET（机器人「加签」安全设置）时，自动按官方算法生成 timestamp+sign。
+    - DINGTALK_WEBHOOK 可填整条 webhook 地址，也可只填 access_token。
+    - 若机器人用的是「自定义关键词」安全设置：本工具标题固定含「Trae 每日签到」，
+      把关键词设成 Trae 或 签到 即可放行。
+    """
+    hook = cfg_str("dingtalkWebhook")
+    if not hook:
+        return
+    url = hook if hook.startswith("http") else \
+        "https://oapi.dingtalk.com/robot/send?access_token=" + hook
+    secret = cfg_str("dingtalkSecret")
+    if secret:
+        ts = str(round(time.time() * 1000))
+        s2s = ("%s\n%s" % (ts, secret)).encode("utf-8")
+        digest = hmac.new(secret.encode("utf-8"), s2s, hashlib.sha256).digest()
+        sign = urllib.parse.quote_plus(base64.b64encode(digest))
+        url += "&timestamp=%s&sign=%s" % (ts, sign)
+    body = json.dumps({"msgtype": "text",
+                       "text": {"content": "%s\n%s" % (title, text)}}).encode("utf-8")
+    try:
+        req = urllib.request.Request(url, data=body,
+                                     headers={"Content-Type": "application/json"})
+        r = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+        print("%s [钉钉] errcode=%s %s" % ("✅" if r.get("errcode") == 0 else "❌",
+                                           r.get("errcode"), r.get("errmsg", "")))
+    except Exception as e:                       # noqa: BLE001
+        print("❌ [钉钉] 推送异常: %s" % e)
+
+
 def push(title, text):
+    push_dingtalk(title, text)
     qywx = cfg_str("qywxToken") or os.getenv("WECHAT_WEBHOOK", "").strip()
     key = qywx.split("key=")[-1].strip()
     if key:
