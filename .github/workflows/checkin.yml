@@ -7,7 +7,7 @@ name: Trae 每日签到
 # workflow_dispatch：在 Actions 页面手动点 Run workflow，可随时补签。
 on:
   schedule:
-    - cron: "23 22 * * *"
+    - cron: "17 18 * * *"
   workflow_dispatch:
     inputs:
       only:
